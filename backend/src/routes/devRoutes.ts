@@ -146,8 +146,8 @@ async function loadExistingKeys(vuosi: string): Promise<Set<string>> {
 router.post("/import-CropParcels", async (req: Request, res: Response) => {
   const startTime = performance.now();
   const vuosiParam = req.query.vuosi ? String(req.query.vuosi) : null;
-  const filePath = process.env.KASVULOHKO_FILE_PATH
-    || `D:\\Peltolohkot_kasvulohkot\\kasvulohkot_${vuosiParam ?? "2025"}.json`;
+  const dir = process.env.KASVULOHKO_DIR || "D:\\Peltolohkot_kasvulohkot";
+  const filePath = path.join(dir, `kasvulohkot_${vuosiParam ?? "2025"}.json`);
 
   if (cropImportRunning) {
     console.log("⛔ Tuonti on jo käynnissä, uusi pyyntö hylätty");
@@ -166,7 +166,7 @@ router.post("/import-CropParcels", async (req: Request, res: Response) => {
       existing = await loadExistingKeys(vuosiParam!);
       console.log(`Kannassa jo: ${existing.size}`);
     }
-
+    
     let batch: any[] = [];
     let inserted = 0;
     let skipped = 0;
