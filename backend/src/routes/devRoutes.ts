@@ -176,6 +176,17 @@ router.post("/import-CropParcels", async (req: Request, res: Response) => {
 
     await new Promise<void>((resolve, reject) => {
       pipeline.on("data", async (doc: any) => {
+        const docVuosi = String(Number(doc.vuosi)); // 2023.0 → "2023"
+
+        // Suoja: tiedoston sisältö ei vastaa pyydettyä vuotta → keskeytä heti
+        if (vuosiParam !== null && docVuosi !== vuosiParam) {
+          pipeline.destroy();
+          reject(new Error(
+            `VUOSI_MISMATCH: tiedostossa vuosi ${docVuosi}, pyydetty ${vuosiParam} (${filePath})`
+          ));
+          return;
+        }
+
         if (skipExisting && existing.has(`${doc.peruslohkotunnus}|${doc.lohkonumero}`)) {
           skipped++;
           return;
@@ -185,7 +196,7 @@ router.post("/import-CropParcels", async (req: Request, res: Response) => {
           tunnus: doc.tunnus,
           peruslohkotunnus: doc.peruslohkotunnus,
           lohkonumero: doc.lohkonumero,
-          vuosi: String(doc.vuosi),
+          vuosi: docVuosi,
           pinta_ala: doc.pinta_ala ? parseFloat(doc.pinta_ala) : null,
           kasvikoodi: doc.kasvikoodi,
           luomuviljely: doc.luomuviljely,
@@ -217,6 +228,9 @@ router.post("/import-CropParcels", async (req: Request, res: Response) => {
 
     console.log("ElapsedTime (sec): ", (performance.now() - startTime) / 1000);
     res.json({ inserted, skipped, failed });
+  } catch (e: any) {
+    console.error(`❌ ${e.message}`);
+    res.status(400).json({ error: e.message });
   } finally {
     cropImportRunning = false;
   }
