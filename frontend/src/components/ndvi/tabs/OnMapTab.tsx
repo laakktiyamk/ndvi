@@ -9,7 +9,7 @@ import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { MergedNdviEntry, ICropParcel } from '../../../types';
-import { getFieldColorMap } from '../CropFieldsOverlay';
+import { useFieldColorMap } from '../CropFieldsOverlay';
 import { cropParcelKey } from '../../../utils/cropParcelChartUtils';
 
 interface Props {
@@ -42,6 +42,7 @@ function NdviMap({
   const cropLayerRef = useRef<L.GeoJSON | null>(null);
   const mapInitialized = useRef(false);
   const [mapReady, setMapReady] = useState(false);
+  const fieldColors = useFieldColorMap(cropParcels);
 
   const image = entry.image;
 
@@ -109,7 +110,7 @@ function NdviMap({
 
     if (cropParcels.length === 0) return;
 
-    const fieldColors = getFieldColorMap(cropParcels);
+    //    const fieldColors = getFieldColorMap(cropParcels);
 
     const featureCollection = {
       type: 'FeatureCollection' as const,
@@ -140,7 +141,7 @@ function NdviMap({
     }).addTo(map);
 
     cropLayerRef.current = layer;
-  }, [cropParcels, selectedParcelKey, onSelectParcel, mapReady]);
+  }, [cropParcels, selectedParcelKey, onSelectParcel, mapReady, fieldColors]);
 
   return (
     <Box

@@ -18,7 +18,7 @@ import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 
 import type { MergedNdviEntry } from '../../types';
 import { useAppStore } from '../../store/appStore';
-import { getFieldColorMap } from './CropFieldsOverlay';
+import { useFieldColorMap } from './CropFieldsOverlay';
 
 import { buildCropParcelSeries, mergeParcelValues } from '../../utils/cropParcelChartUtils';
 
@@ -66,6 +66,7 @@ export default function NdviTimelineChart({
   const cropParcels = useAppStore(s => s.cropParcels);
   const selectedParcelKey = useAppStore(s => s.selectedParcelKey);
   const storeYear = useAppStore(s => s.selectedYear);
+  const fieldColors = useFieldColorMap(cropParcels);
 
   if (!entries.length) return null;
 
@@ -79,7 +80,7 @@ export default function NdviTimelineChart({
     ? buildCropParcelSeries(cropParcelStats, year).filter(s => s.key === selectedParcelKey)
     : [];
 
-  const fieldColors = getFieldColorMap(cropParcels);
+  //const fieldColors = getFieldColorMap(cropParcels);
   const parcelLabel = (kasvikoodi: string | undefined, lohkonumero: string) =>
     `${lohkonumero} · ${kasvikoodi ? t(`crop:${kasvikoodi}`) : ''}`;
 

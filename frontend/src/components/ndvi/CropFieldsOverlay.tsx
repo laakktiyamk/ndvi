@@ -1,7 +1,8 @@
 // components/ndvi/CropFieldsOverlay.tsx
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { ICropParcel } from '../../types';
 import { cropParcelKey } from '../../utils/cropParcelChartUtils';
+import { useCropTypeStore } from '../../store/cropTypeStore';
 
 interface ImageBbox {
   minX: number;
@@ -33,19 +34,45 @@ const getRings = (geometry: ICropParcel['geometry']): number[][][] => {
   return (geometry.coordinates as number[][][][]).flat();
 };
 
-// Jaettu väripaletti — käytetään SVG-overlayssa, kartassa, chip-listassa
-// ja chartissa, jotta lohkon väri täsmää kaikkialla.
+// Varapaletti: käytetään, jos lohkolla ei ole kasvikoodia tai koodille ei ole väriä cropTypes-kokoelmassa
 export const CROP_FIELD_COLORS = [
   '#4fc3f7', '#81c784', '#ffb74d', '#f06292',
   '#ce93d8', '#4db6ac', '#fff176', '#ff8a65',
 ];
 
-/** Väri per lohkoavain (cropParcelKey). */
-export function getFieldColorMap(fields: ICropParcel[]): Record<string, string> {
+/**
+ * Väri per lohkoavain (cropParcelKey).
+ * Ensisijaisesti kasvikoodin väri (cropTypes), muuten varapaletti järjestyksen mukaan.
+ * Jaettu lähde: SVG-overlay, kartta, chip-lista ja chart käyttävät samaa väriä.
+ */
+export function getFieldColorMap(
+  fields: ICropParcel[],
+  colorMap: Map<string, string> = new Map()
+): Record<string, string> {
   return Object.fromEntries(
-    fields.map((f, i) => [cropParcelKey(f), CROP_FIELD_COLORS[i % CROP_FIELD_COLORS.length]])
+    fields.map((f, i) => {
+      const code = f.kasvikoodi != null ? String(f.kasvikoodi) : null;
+      const color = (code && colorMap.get(code)) || CROP_FIELD_COLORS[i % CROP_FIELD_COLORS.length];
+      return [cropParcelKey(f), color];
+    })
   );
 }
+
+/** Hook komponenteille: päivittyy automaattisesti, kun kasvien värit latautuvat. */
+export function useFieldColorMap(fields: ICropParcel[]): Record<string, string> {
+  const colorMap = useCropTypeStore((s) => s.colorMap);
+  const fetchCropTypes = useCropTypeStore((s) => s.fetchCropTypes);
+
+  useEffect(() => {
+    void fetchCropTypes();
+  }, [fetchCropTypes]);
+
+  return useMemo(() => getFieldColorMap(fields, colorMap), [fields, colorMap]);
+}
+
+// Valitun lohkon täytön läpinäkyvyys (aiempi hex-alpha "25" ≈ 0,15).
+// Erillinen fillOpacity toimii kaikilla väriformaateilla (#rgb, #rrggbb, hsl(), nimetyt).
+const SELECTED_FILL_OPACITY = 0.15;
 
 export default function CropFieldsOverlay({
   fields, bbox, selectedKey, onSelect,
@@ -58,7 +85,7 @@ export default function CropFieldsOverlay({
     return [px, py];
   };
 
-  const fieldColors = useMemo(() => getFieldColorMap(fields), [fields]);
+  const fieldColors = useFieldColorMap(fields);
 
   return (
     <svg
@@ -94,7 +121,8 @@ export default function CropFieldsOverlay({
                   kosketuslaitteilla. */}
               <polygon
                 points={points}
-                fill={isSelected ? `${color}25` : 'transparent'}
+                fill={isSelected ? color : 'none'}
+                fillOpacity={isSelected ? SELECTED_FILL_OPACITY : 0}
                 stroke={color}
                 strokeWidth={isSelected ? 2.5 : 1.5}
                 strokeDasharray={isSelected ? undefined : '5 3'}

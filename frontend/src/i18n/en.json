@@ -260,7 +260,12 @@
   "settings_account_deleted_ok": "OK",
   "settings_account_password": "Password",
   "login_account_deleted": "Your account has been deleted.",
-  "settings_menu_account": "Account & CDSE credentials",
+  "settings_menu_account": "Settings",
+  "settings_display_title": "Image display",
+  "settings_display_hint": "Only dates where at least the selected share of the field is cloud-free are shown. Cloud-covered areas appear grey in the images.",
+  "settings_clear_95": "At least 95 % of the field cloud-free (recommended)",
+  "settings_clear_80": "At least 80 % of the field cloud-free (more images, some with grey areas)",
+  "settings_display_saved": "Setting saved",
   "pw_rule_length": "At least 8 characters",
   "pw_rule_lower": "Lowercase letter (a–z)",
   "pw_rule_upper": "Uppercase letter (A–Z)",
@@ -285,6 +290,7 @@
     "placeholderGeneral": "Permanent things, e.g. wet spots, stones, drainage…",
     "placeholderSeason": "Season events, e.g. sowing, fertilizing, mowing…",
     "confirmDiscard": "Discard unsaved changes?",
-    "discard": "Discard"
-  }
+    "discard": "Discard"    
+  },
+  "cloudCovered": "Cloud / no data"
 }

@@ -166,7 +166,7 @@ router.post("/import-CropParcels", async (req: Request, res: Response) => {
       existing = await loadExistingKeys(vuosiParam!);
       console.log(`Kannassa jo: ${existing.size}`);
     }
-    
+
     let batch: any[] = [];
     let inserted = 0;
     let skipped = 0;
@@ -238,25 +238,119 @@ router.post("/import-CropParcels", async (req: Request, res: Response) => {
 
 
 router.post("/import-CropTypes", async (req: Request, res: Response) => {
-
-  const filePath = process.env.KASVILAJIT_FILE_PATH || "D:\\Peltolohkot_kasvulohkot\\kasvilajit.json";
+  const dir = process.env.KASVULOHKO_DIR || "D:\\Peltolohkot_kasvulohkot";
+  const filePath = path.join(dir, "kasvilajit_kaikki.json");
   const docs = JSON.parse(fs.readFileSync(filePath, "utf-8"));
 
-  const docsWithColor = docs.map((doc: any) => ({
-    ...doc,
-    color: doc.color ?? generateCropColor(doc.kasvikoodi),
-  }));
+  // Lisää puuttuvat koodit ja päivittää kaikkien värit
+  const ops = docs.map((doc: any) => {
+    const kasvikoodi = String(doc.kasvikoodi);
+    return {
+      updateOne: {
+        filter: { kasvikoodi },
+        update: { $set: { kasvikoodi, color: generateCropColor(kasvikoodi) } },
+        upsert: true,
+      },
+    };
+  });
 
-  await CropType.insertMany(docsWithColor, { ordered: false });
-  res.json({ inserted: docsWithColor.length });
+  const result = await CropType.bulkWrite(ops, { ordered: false });
+  res.json({
+    total: docs.length,
+    inserted: result.upsertedCount,
+    updated: result.modifiedCount,
+    file: filePath,
+  });
 });
 
+// ─────────────────────────────────────────
+// KASVIKOODIEN VÄRIT
+// Käsin valitut värit yleisimmille kasveille, muut ryhmävärillä
+// ─────────────────────────────────────────
+
+const CROP_COLORS: Record<string, string> = {
+  // Viljat: kullan ja beigen sävyt
+  "1110": "#B8860B", // Syysvehnä
+  "1120": "#DAA520", // Kevätvehnä
+  "1220": "#B07D3E", // Kevätruis
+  "1230": "#9C6B30", // Syysruis
+  "1310": "#E3B04B", // Rehuohra
+  "1320": "#F0C674", // Mallasohra
+  "1330": "#C99A3B", // Syysohra
+  "1400": "#EBD18A", // Kaura
+  "1410": "#D9BD6A", // Syyskaura
+  "1545": "#CDA85A", // Seoskasvusto (viljat)
+  "1601": "#C5B358", "1602": "#C5B358", "1603": "#C5B358",
+  "1604": "#C5B358", "1605": "#C5B358", // Vihantaviljat
+
+  // Valkuaiskasvit: oliivinvihreät
+  "2110": "#8DB33A", // Ruokaherne
+  "2120": "#7A9E2F", // Rehuherne
+  "2200": "#6B8E23", // Härkäpapu
+  "2300": "#267300", // Soijapapu (CDL)
+  "2430": "#9ACD32", // Apila
+
+  // Peruna ja juurikkaat: ruskeat, sokerijuurikas violetti
+  "3110": "#8B5A2B", // Ruokaperuna
+  "3120": "#9B6A3B", // Ruokateollisuusperuna
+  "3130": "#7A4A1E", // Tärkkelysperuna
+  "3210": "#9B4F96", // Sokerijuurikas
+  "3230": "#9B4F96", // Sokerijuurikas, energia (vanha koodisto)
+
+  // Öljy- ja kuitukasvit: keltaiset, pellava sininen
+  "4110": "#FFE600", // Kevätrypsi
+  "4120": "#F2D500", // Syysrypsi
+  "4210": "#FFD700", // Kevätrapsi
+  "4220": "#E6C200", // Syysrapsi
+  "4300": "#FFFF00", // Auringonkukka (CDL)
+  "4610": "#7FA7D9", // Öljypellava
+  "4620": "#6A93C9", // Kuitupellava
+  "4525": "#3F6B35", // Kuituhamppu
+  "4530": "#4F7942", // Öljyhamppu
+
+  // Nurmet: vihreät (vanhat koodit samalla värillä kuin vastaava uusi)
+  "6130": "#4CAF50", "6121": "#4CAF50", "6111": "#4CAF50", "6210": "#4CAF50", // Rehunurmi
+  "6140": "#2E7D32", "6122": "#2E7D32", "6112": "#2E7D32", "6220": "#2E7D32", // Laidunnurmi
+  "6150": "#81C784", "6123": "#81C784", "6113": "#81C784",                   // Siemennurmi
+  "6151": "#81C784", "6125": "#81C784", "6115": "#81C784",
+  "6050": "#66BB6A", "6051": "#66BB6A", // Viherlannoitusnurmi
+  "6300": "#6B8E5A", // Luonnonlaidun ja -niitty
+
+  // Kesannot ja ympäristöalat: harmaat ja harmaanvihreät
+  "9409": "#8FA98F", "9405": "#8FA98F", // Luonnonhoitonurmi / -pelto
+  "9412": "#A3B18A", // Viherkesanto (nurmi ja niitty)
+  "9403": "#C2B280", // Sänkikesanto
+  "9404": "#A0896B", // Avokesanto
+  "9710": "#9E9E9E", "9700": "#9E9E9E", "9620": "#B0B0B0", // Viljelemätön
+  "9809": "#7FA38F", "9811": "#7FA38F", // Suojavyöhyke
+  "9820": "#8AA899", // Suojakaista
+};
+
 function generateCropColor(kasvikoodi: string): string {
+  if (CROP_COLORS[kasvikoodi]) return CROP_COLORS[kasvikoodi];
+
+  // Ryhmän perussävy ensimmäisen numeron mukaan
+  const groupHue: Record<string, number> = {
+    "1": 40,   // viljat
+    "2": 75,   // valkuaiskasvit
+    "3": 25,   // peruna, juurikkaat
+    "4": 55,   // öljy-, kuitu-, energiakasvit
+    "5": 290,  // puutarhakasvit
+    "6": 120,  // nurmet, rehu
+    "9": 205,  // kesannot, ympäristöalat
+  };
+  const base = groupHue[kasvikoodi.charAt(0)] ?? 0;
+
+  // Pieni vaihtelu ryhmän sisällä (±15°, vaaleus 40–65 %)
   let hash = 0;
   for (const char of kasvikoodi) {
     hash = char.charCodeAt(0) + ((hash << 5) - hash);
   }
-  return `hsl(${Math.abs(hash) % 360}, 65%, 55%)`;
+  const h = Math.abs(hash);
+  const hue = (base + (h % 31) - 15 + 360) % 360;
+  const light = 40 + (Math.floor(h / 31) % 26);
+  const sat = kasvikoodi.charAt(0) === "9" ? 25 : 60; // kesannot himmeämpinä
+  return `hsl(${hue}, ${sat}%, ${light}%)`;
 }
 
 export default router;

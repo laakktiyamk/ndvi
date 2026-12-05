@@ -27,9 +27,10 @@ import StatisticsTab from './tabs/StatisticsTab';
 import OnMapTab from './tabs/OnMapTab';
 import LocationTab from './tabs/LocationTab';
 import VegetationDistribution from './VegetationDistribution';
-import CropFieldsOverlay, { getFieldColorMap } from './CropFieldsOverlay';
+import CropFieldsOverlay, { useFieldColorMap } from './CropFieldsOverlay';
 import NdviFilmrollDialog from './NdviFilmrollDialog';
 import { cropParcelKey, buildCropParcelSeries } from '../../utils/cropParcelChartUtils';
+import { useVisibleEntries } from '../../hooks/useVisibleEntries';
 
 interface Props {
   fieldId: string;
@@ -148,12 +149,14 @@ export default function NdviMapViewer({ fieldId, fieldName, geometry }: Props) {
   // ── Filmroll-dialogi ──────────────────────────────
   const [filmrollOpen, setFilmrollOpen] = useState(false);
 
-  const { ndviEntries, imagesLoading, imagesError, activeGeometryHash, weatherData, cropParcels, cropParcelStats, setSelectedYear, fetchCropParcelsForYear } = useAppStore();
+  const { imagesLoading, imagesError, activeGeometryHash, weatherData, cropParcels, cropParcelStats, setSelectedYear, fetchCropParcelsForYear } = useAppStore();
   const selectedYear = useAppStore(s => s.selectedYear) ?? currentYear;
+  // Käyttäjän selkeysrajalla suodatetut päivät (raakadata pysyy storessa)
+  const visibleEntries = useVisibleEntries();
 
   const loading = imagesLoading && activeGeometryHash !== fieldId;
   const error = imagesError;
-  const allEntries = activeGeometryHash === fieldId ? ndviEntries : [];
+  const allEntries = activeGeometryHash === fieldId ? visibleEntries : [];
 
   const filteredImages = allEntries
     .filter(e => getYear(e.generationtime) === selectedYear)
@@ -166,9 +169,16 @@ export default function NdviMapViewer({ fieldId, fieldName, geometry }: Props) {
   // ── Suurennus pois kun näkymästä poistutaan ───────
   useEffect(() => () => setIsFullscreen(false), []);
 
-  // ── Nollataan valittu lohko kun pelto vaihtuu ─────
+  // ── Pelto vaihtuu → nollataan edellisen pellon näyttötila ─────
+  // displayUrl ja kuvan koko ovat komponentin omaa tilaa, eivätkä ne tyhjene
+  // storen mukana. Ilman nollausta vanha kuva näkyisi, kunnes uusi on esiladattu.
   useEffect(() => {
     toggleSelectedParcel(null);
+    setDisplayUrl(undefined);
+    setIsFirstLoad(true);      // Skeleton näkyviin, kunnes uusi kuva on ladattu
+    setNaturalSize(null);      // overlay ei piirry vanhan kuvan mitoilla
+    setIndex(0);
+    setAvailableYears([]);
   }, [fieldId]);
 
   // ── Seurataan imageBoxin kokoa ResizeObserverilla ─
@@ -291,6 +301,24 @@ export default function NdviMapViewer({ fieldId, fieldName, geometry }: Props) {
     void fetchCropParcelsForYear(fieldId, selectedYear);
   }, [fieldId, selectedYear, activeGeometryHash]);
 
+  // ── Lohkojen värit kasvikoodin mukaan (hook ennen ehdollisia returneja) ──
+  const fieldColors = useFieldColorMap(cropParcels);
+
+  // ── Pallukkarivin leveys → montako pallukkaa mahtuu ──
+  // Pallukan paikka: 6 px + 2 × 10 px padding = 26 px; aktiivinen vie 4 px enemmän
+  const DOT_SLOT = 26;
+  const [dotsEl, setDotsEl] = useState<HTMLDivElement | null>(null);
+  const dotsRef = useCallback((el: HTMLDivElement | null) => setDotsEl(el), []);
+  const [maxDots, setMaxDots] = useState(15);
+
+  useEffect(() => {
+    if (!dotsEl) return;
+    const ro = new ResizeObserver(([entry]) => {
+      setMaxDots(Math.max(3, Math.floor((entry.contentRect.width - 4) / DOT_SLOT)));
+    });
+    ro.observe(dotsEl);
+    return () => ro.disconnect();
+  }, [dotsEl]);
 
   if (loading) return (
     <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -313,7 +341,7 @@ export default function NdviMapViewer({ fieldId, fieldName, geometry }: Props) {
     imageSize.width > 0 &&
     !!current?.image?.image;
 
-  const fieldColors = getFieldColorMap(cropParcels);
+  //const fieldColors = getFieldColorMap(cropParcels);
 
   // ── Kasvulohkojen NDVI-keskiarvo näytetyn kuvan päivältä ──
   // avain → mean; puuttuu, jos lohkolla ei ole arvoa tältä päivältä
@@ -465,44 +493,69 @@ export default function NdviMapViewer({ fieldId, fieldName, geometry }: Props) {
         />
       </Box>
 
-      <Box sx={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', flexShrink: 0,
-      }}>
-        <IconButton onClick={prev} disabled={isFirst} size="small" aria-label={t('prevImage')}>
-          <ArrowBackIosNewIcon fontSize="small" />
-        </IconButton>
-        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
-          {filteredImages.slice(Math.max(0, index - 10), index + 10).map((entry, i) => {
-            const realIdx = Math.max(0, index - 10) + i;
-            const isActive = realIdx === index;
-            return (
-              <Box
-                key={entry.sentinelid}
-                onClick={() => setIndex(realIdx)}
-                role="button"
-                aria-label={t('image', { n: realIdx + 1 })}
-                sx={{
-                  p: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  cursor: 'pointer', userSelect: 'none', WebkitTapHighlightColor: 'transparent',
-                }}
-              >
-                <Box sx={{
-                  width: isActive ? 10 : 6, height: isActive ? 10 : 6,
-                  borderRadius: '50%',
-                  bgcolor: isActive ? 'primary.main' : 'action.disabled',
-                  transition: 'all 0.2s', flexShrink: 0,
-                }} />
-              </Box>
-            );
-          })}
-        </Box>
-        <IconButton onClick={next} disabled={isLast} size="small" aria-label={t('nextImage')}>
-          <ArrowForwardIosIcon fontSize="small" />
-        </IconButton>
-      </Box>
+      {(() => {
+        // Kiinteän kokoinen ikkuna, valittu kuva keskellä; reunoilla ikkuna ei kutistu
+        const total = filteredImages.length;
+        const windowSize = Math.min(maxDots, total);
+        const start = Math.min(
+          Math.max(0, safeIndex - Math.floor(windowSize / 2)),
+          total - windowSize,
+        );
+        const visible = filteredImages.slice(start, start + windowSize);
 
-      <VegetationDistribution scale={current.image?.scale} avgValue={current.stats.average} />
+        return (
+          <Box sx={{
+            display: 'flex', alignItems: 'center',
+            px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', flexShrink: 0,
+          }}>
+            <IconButton onClick={prev} disabled={isFirst} size="small" aria-label={t('prevImage')}>
+              <ArrowBackIosNewIcon fontSize="small" />
+            </IconButton>
+            <Box
+              ref={dotsRef}
+              sx={{
+                flex: 1, minWidth: 0,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                flexWrap: 'nowrap', overflow: 'hidden',
+              }}
+            >
+              {visible.map((entry, i) => {
+                const realIdx = start + i;
+                const isActive = realIdx === safeIndex;
+                return (
+                  <Box
+                    key={entry.sentinelid}
+                    onClick={() => setIndex(realIdx)}
+                    role="button"
+                    aria-label={t('image', { n: realIdx + 1 })}
+                    sx={{
+                      p: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      cursor: 'pointer', userSelect: 'none', WebkitTapHighlightColor: 'transparent',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Box sx={{
+                      width: isActive ? 10 : 6, height: isActive ? 10 : 6,
+                      borderRadius: '50%',
+                      bgcolor: isActive ? 'primary.main' : 'action.disabled',
+                      transition: 'all 0.2s', flexShrink: 0,
+                    }} />
+                  </Box>
+                );
+              })}
+            </Box>
+            <IconButton onClick={next} disabled={isLast} size="small" aria-label={t('nextImage')}>
+              <ArrowForwardIosIcon fontSize="small" />
+            </IconButton>
+          </Box>
+        );
+      })()}
+
+      <VegetationDistribution
+        scale={current.image?.scale}
+        avgValue={current.stats.average}
+        clearFraction={current.clearFraction}
+      />
 
       {/* ── Kasvulohkojen valinta ── */}
       {cropParcels.length > 0 && (

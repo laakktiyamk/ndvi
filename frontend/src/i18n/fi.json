@@ -260,7 +260,12 @@
   "settings_account_deleted_ok": "OK",
   "settings_account_password": "Salasana",
   "login_account_deleted": "Tilisi on poistettu.",
-  "settings_menu_account": "Tili ja CDSE-tunnukset",
+  "settings_menu_account": "Asetukset",
+  "settings_display_title": "Kuvien näyttö",
+  "settings_display_hint": "Näytetään vain päivät, joina pellosta on pilvetöntä vähintään valittu osuus. Pilvien peittämät alueet näkyvät kuvissa harmaina.",
+  "settings_clear_95": "Vähintään 95 % pellosta pilvetöntä (suositus)",
+  "settings_clear_80": "Vähintään 80 % pellosta pilvetöntä (enemmän kuvia, osassa harmaita alueita)",
+  "settings_display_saved": "Asetus tallennettu",
   "pw_rule_length": "Vähintään 8 merkkiä",
   "pw_rule_lower": "Pieni kirjain (a–z)",
   "pw_rule_upper": "Iso kirjain (A–Z)",
@@ -286,5 +291,6 @@
     "placeholderSeason": "Kauden tapahtumat, esim. kylvö, lannoitus, niitto…",
     "confirmDiscard": "Hylätäänkö tallentamattomat muutokset?",
     "discard": "Hylkää"
-  }
+  },
+  "cloudCovered": "Pilvi / ei mittausta"
 }

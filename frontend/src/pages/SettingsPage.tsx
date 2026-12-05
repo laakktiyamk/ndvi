@@ -4,11 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import {
   Accordion, AccordionDetails, AccordionSummary,
   Alert, Box, Button, CircularProgress, Container, Dialog, DialogActions,
-  DialogContent, DialogContentText, DialogTitle, Link, TextField, Typography,
+  DialogContent, DialogContentText, DialogTitle, FormControlLabel, Link,
+  Radio, RadioGroup, TextField, Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {
   deleteAccount, deleteCdseCredentials, getCdseStatus, updateCdseCredentials,
+  updateUserSettings, type MinClearFraction,
 } from '../services/authService';
 import { getApiErrorMessage } from '../utils/apiError';
 import { useAuthStore } from '../store/authStore';
@@ -35,6 +37,13 @@ export default function SettingsPage() {
   const [accountDeleting, setAccountDeleting] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [accountDeleted, setAccountDeleted] = useState(false);
+
+  // Kuvien näyttö: pellon pilvettömän osuuden alaraja
+  const minClearFraction = useAuthStore((s) => s.minClearFraction);
+  const setMinClearFraction = useAuthStore((s) => s.setMinClearFraction);
+  const [displaySaving, setDisplaySaving] = useState(false);
+  const [displayError, setDisplayError] = useState<string | null>(null);
+  const [displaySuccess, setDisplaySuccess] = useState<string | null>(null);
 
   // Accordion: vain yksi osio auki kerrallaan
   const [expanded, setExpanded] = useState<string | false>('cdse');
@@ -105,6 +114,28 @@ export default function SettingsPage() {
       setError(getApiErrorMessage(err, t));
     } finally {
       setDeleting(false);
+    }
+  };
+
+  /**
+   * Tallentaa selkeysrajan heti valinnan jälkeen.
+   * Store päivitetään ensin (näkymä reagoi heti); virheessä palautetaan vanha arvo.
+   */
+  const handleMinClearChange = async (value: MinClearFraction) => {
+    if (value === minClearFraction) return;
+    const previous = minClearFraction;
+    setDisplayError(null);
+    setDisplaySuccess(null);
+    setMinClearFraction(value);
+    setDisplaySaving(true);
+    try {
+      await updateUserSettings(value);
+      setDisplaySuccess(t('settings_display_saved'));
+    } catch (err) {
+      setMinClearFraction(previous);
+      setDisplayError(getApiErrorMessage(err, t));
+    } finally {
+      setDisplaySaving(false);
     }
   };
 
@@ -209,6 +240,41 @@ export default function SettingsPage() {
               )}
             </Box>
           </Box>
+        </AccordionDetails>
+      </Accordion>
+
+      {/* Kuvien näyttö */}
+      <Accordion expanded={expanded === 'display'} onChange={handlePanel('display')}>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <Typography variant="h6" component="h2">
+            {t('settings_display_title')}
+          </Typography>
+        </AccordionSummary>
+        <AccordionDetails>
+          <Typography variant="body2" sx={{ mb: 2 }}>
+            {t('settings_display_hint')}
+          </Typography>
+
+          {displayError && <Alert severity="error" sx={{ mb: 2 }}>{displayError}</Alert>}
+          {displaySuccess && <Alert severity="success" sx={{ mb: 2 }}>{displaySuccess}</Alert>}
+
+          <RadioGroup
+            value={String(minClearFraction)}
+            onChange={(e) => void handleMinClearChange(Number(e.target.value) as MinClearFraction)}
+          >
+            <FormControlLabel
+              value="0.95"
+              control={<Radio />}
+              label={t('settings_clear_95')}
+              disabled={displaySaving}
+            />
+            <FormControlLabel
+              value="0.8"
+              control={<Radio />}
+              label={t('settings_clear_80')}
+              disabled={displaySaving}
+            />
+          </RadioGroup>
         </AccordionDetails>
       </Accordion>
 

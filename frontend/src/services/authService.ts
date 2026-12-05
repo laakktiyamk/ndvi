@@ -47,6 +47,11 @@ interface CodeResponse {
   code: string;
 }
 
+interface UserSettingsResponse {
+  minClearFraction: MinClearFraction;
+}
+
+
 export const forgotPassword = (email: string, lang: string) =>
   apiClient.post<MessageResponse>('/api/user/forgot-password', { email, lang });
 
@@ -64,6 +69,15 @@ export const updateCdseCredentials = (clientId: string, clientSecret: string) =>
 
 export const deleteCdseCredentials = () =>
   apiClient.delete<CodeResponse>('/api/user/cdse-credentials');
+
+/** Sallitut selkeysrajat: pellosta vähintään 80 % tai 95 % pilvetöntä. */
+export type MinClearFraction = 0.8 | 0.95;
+
+export const getUserSettings = () =>
+  apiClient.get<UserSettingsResponse>('/api/user/settings');
+
+export const updateUserSettings = (minClearFraction: MinClearFraction) =>
+  apiClient.patch<UserSettingsResponse>('/api/user/settings', { minClearFraction });
 
 /**
  * Poistaa kirjautuneen käyttäjän tilin pysyvästi.

@@ -18,6 +18,7 @@ import VerifyEmailPage from './pages/VerifyEmailPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import SettingsPage from './pages/SettingsPage';
+import { useSyncUserSettings } from './hooks/useSyncUserSettings';
 
 
 const queryClient = new QueryClient({
@@ -30,6 +31,7 @@ const getSavedMode = (): 'light' | 'dark' => {
 };
 
 export default function App() {
+  useSyncUserSettings();
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>(getSavedMode);
 
   const toggleTheme = () => {

@@ -122,3 +122,27 @@ export interface ICropParcelStats {
   kasvikoodi?: string;
   stats: ICropParcelStatPoint[];
 }
+
+export interface DateEntry {
+  generationtime: string;
+  sentinelid: string;
+  stats: {
+    average: number;
+    max: number;
+    min: number;
+    std: number;
+  };
+  /** Pellon pilvetön osuus 0–1; puuttuu ennen pilvimaskia haetusta datasta. */
+  clearFraction?: number;
+}
+
+export interface MergedNdviEntry {
+  sentinelid: string;
+  generationtime: string;
+  stats: { average: number; max: number; min: number; std: number };
+  image: NdviImage | undefined;
+  name?: string;
+  /** Pellon pilvetön osuus 0–1; puuttuu ennen pilvimaskia haetusta datasta. */
+  clearFraction?: number;
+}
+

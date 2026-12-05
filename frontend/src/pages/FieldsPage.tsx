@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import {
   Box, Typography, Paper, List, ListItem,
-  ListItemText, CircularProgress, Alert, Chip, Divider,
+  CircularProgress, Alert, Chip, Divider,
   Tooltip, IconButton, Collapse, useMediaQuery, useTheme,
   Dialog, DialogTitle, DialogContent, DialogActions, Button,
 } from '@mui/material';
@@ -171,47 +171,61 @@ export default function FieldsPage() {
               )}
 
               <List ref={listRef} disablePadding sx={{ overflow: 'auto', flex: 1 }}>
-                {filteredFields.map((field, i) => (
-                  <ListItem
-                    key={field.id}
-                    disablePadding
-                    divider={i < filteredFields.length - 1}
-                    secondaryAction={
-                      <Tooltip title={t('deleteField') ?? 'Poista pelto'}>
-                        <IconButton
-                          edge="end"
-                          size="small"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteTarget({ id: field.id, name: field.name });
-                          }}
-                          sx={{
-                            color: selectedFieldId === field.id ? 'rgba(255,255,255,0.7)' : 'action.active',
-                            mr: 0.5,
-                          }}
-                        >
-                          <DeleteOutlineIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    }
-                  >
-                    <ListItemText
-                      data-id={field.id}
-                      primary={field.name}
-                      secondary={field.area ? `${(field.area / 10000).toFixed(2)} ha` : undefined}
-                      sx={{
-                        px: 2, py: 1.5, cursor: 'pointer',
-                        bgcolor: selectedFieldId === field.id ? 'primary.main' : 'transparent',
-                        color: selectedFieldId === field.id ? 'white' : 'inherit',
-                        '& .MuiListItemText-secondary': {
-                          color: selectedFieldId === field.id ? 'rgba(255,255,255,0.7)' : undefined,
-                        },
-                        transition: 'background 0.15s',
-                      }}
-                      onClick={() => handleSelectField(field.id)}
-                    />
-                  </ListItem>
-                ))}
+                {filteredFields.map((field, i) => {
+                  const isSelected = selectedFieldId === field.id;
+                  return (
+                    <ListItem
+                      key={field.id}
+                      disablePadding
+                      divider={i < filteredFields.length - 1}
+                    >
+                      <Box
+                        data-id={field.id}
+                        onClick={() => handleSelectField(field.id)}
+                        sx={{
+                          width: '100%', minWidth: 0,
+                          px: 2, pt: 1.25, pb: 0.5,
+                          cursor: 'pointer',
+                          bgcolor: isSelected ? 'primary.main' : 'transparent',
+                          color: isSelected ? 'white' : 'inherit',
+                          transition: 'background 0.15s',
+                          '&:hover': { bgcolor: isSelected ? 'primary.main' : 'action.hover' },
+                        }}
+                      >
+                        {/* Rivi 1: nimi koko leveydellä; erittäin pitkä nimi katkeaa "…" ja näkyy tooltipissa */}
+                        <Tooltip title={field.name} placement="top-start" enterDelay={600}>
+                          <Typography variant="body1" noWrap>
+                            {field.name}
+                          </Typography>
+                        </Tooltip>
+
+                        {/* Rivi 2: hehtaarit vasemmalla, poisto oikealla */}
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Typography
+                            variant="body2"
+                            sx={{ color: isSelected ? 'rgba(255,255,255,0.7)' : 'text.secondary' }}
+                          >
+                            {field.area ? `${(field.area / 10000).toFixed(2)} ha` : ''}
+                          </Typography>
+                          <Tooltip title={t('deleteField') ?? 'Poista pelto'}>
+                            <IconButton
+                              edge="end"
+                              size="small"
+                              aria-label={t('deleteField') ?? 'Poista pelto'}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget({ id: field.id, name: field.name });
+                              }}
+                              sx={{ color: isSelected ? 'rgba(255,255,255,0.7)' : 'action.active' }}
+                            >
+                              <DeleteOutlineIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </Box>
+                      </Box>
+                    </ListItem>
+                  );
+                })}
               </List>
             </Paper>
           </Collapse>

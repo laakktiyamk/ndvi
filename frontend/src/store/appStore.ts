@@ -84,6 +84,7 @@ interface AppState {
 
 const MAX_PARCEL_YEAR = 2025; // uusin vuosi, jolta kasvulohkoja on kannassa
 let latestParcelKey = '';     // suojaa hitaan vastauksen ylikirjoitukselta
+let latestImagesKey = '';     // viimeksi pyydetty pelto; vanhentuneet vastaukset hylätään
 
 export const useAppStore = create<AppState>((set, get) => ({
   fields: [],
@@ -147,14 +148,20 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   fetchImagesForField: async (field, startDate, endDate) => {
     if (get().activeGeometryHash === field.id) return;
-    if (get().imagesLoading) return;
+    // Sama pelto on jo haussa (esim. StrictMode ajaa effectin kahdesti)
+    if (get().imagesLoading && latestImagesKey === field.id) return;
+
+    latestImagesKey = field.id;
+    const isLatest = () => latestImagesKey === field.id;
 
     set({ imagesLoading: true, imagesError: null });
     try {
       const datesRes = await getDatesForGeometry(field.geometry, startDate, endDate);
+      if (!isLatest()) return;
       const ids = datesRes.dates.map((d) => d.sentinelid);
 
       const imagesRes = await fetchImagesByIds(ids);
+      if (!isLatest()) return;
       const imagesById = imagesRes.data;
 
       const merged: MergedNdviEntry[] = datesRes.dates.map((d) => ({
@@ -162,6 +169,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         generationtime: d.generationtime,
         stats: d.stats,
         image: imagesById[d.sentinelid],
+        clearFraction: d.clearFraction,
       }));
 
       set({
@@ -174,13 +182,19 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       set({ weatherLoading: true, weatherError: null });
       getWeatherForGeometry(field.id)
-        .then((data) => set({ weatherData: data, weatherLoading: false }))
-        .catch((e: unknown) => set({
-          weatherError: e instanceof Error ? e.message : i18n.t('weatherFailed'),
-          weatherLoading: false,
-        }));
+        .then((data) => {
+          if (isLatest()) set({ weatherData: data, weatherLoading: false });
+        })
+        .catch((e: unknown) => {
+          if (!isLatest()) return;
+          set({
+            weatherError: e instanceof Error ? e.message : i18n.t('weatherFailed'),
+            weatherLoading: false,
+          });
+        });
 
     } catch (e: unknown) {
+      if (!isLatest()) return;   // vanhan pellon virhe ei saa näkyä uudessa
       set({
         imagesLoading: false,
         imagesError: e instanceof Error ? e.message : i18n.t('fetchFailed'),
@@ -206,6 +220,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         stats: d.stats,
         image: imagesById[d.sentinelid],
         name,
+        clearFraction: d.clearFraction,
       }));
 
       set({

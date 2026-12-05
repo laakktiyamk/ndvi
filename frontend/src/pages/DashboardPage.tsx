@@ -23,6 +23,7 @@ import WeatherSummaryPanel from '../components/dashboard/WeatherSummaryPanel';
 import CropStatisticsPanel from '../components/dashboard/CropStatisticsPanel';
 import NewFieldDialog from '../components/fields/NewFieldDialog';
 import { useOpenNewField } from '../hooks/useOpenNewField';
+import { useVisibleEntries } from '../hooks/useVisibleEntries';
 import CdseNotConnectedSnackbar from '../components/fields/CdseNotConnectedSnackbar';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -40,9 +41,12 @@ export default function DashboardPage() {
   const {
     fields, fieldsFetched, fieldsLoading,
     selectedFieldId, fetchFields,
-    ndviEntries, weatherData, weatherLoading,
+    weatherData, weatherLoading,
     activeGeometryHash,
   } = useAppStore();
+  // Käyttäjän selkeysrajalla suodatetut päivät
+  const visibleEntries = useVisibleEntries();
+
 
   const [newFieldOpen, setNewFieldOpen] = useState(false);
   const { tryOpen, notConnected, dismiss } = useOpenNewField(() => setNewFieldOpen(true));
@@ -56,10 +60,10 @@ export default function DashboardPage() {
 
   const selectedField = fields.find(f => f.id === selectedFieldId);
   const hasField = Boolean(selectedFieldId);
-  const hasData = activeGeometryHash === selectedFieldId && ndviEntries.length > 0;
+  const hasData = activeGeometryHash === selectedFieldId && visibleEntries.length > 0;
 
   const sorted = hasData
-    ? [...ndviEntries].sort((a, b) => new Date(b.generationtime).getTime() - new Date(a.generationtime).getTime())
+    ? [...visibleEntries].sort((a, b) => new Date(b.generationtime).getTime() - new Date(a.generationtime).getTime())
     : [];
   const latestEntry = sorted[0] ?? null;
   const prevEntry = sorted[1] ?? null;
@@ -220,7 +224,7 @@ export default function DashboardPage() {
 
                 <Grid size={{ xs: 12, sm: 4 }}>
                   <Typography variant="caption" color="text.secondary">{t('measurements')}</Typography>
-                  <Typography sx={{ fontWeight: 700, fontSize: '1.5rem', mt: 0.5 }}>{fmt.number(ndviEntries.length)}</Typography>
+                  <Typography sx={{ fontWeight: 700, fontSize: '1.5rem', mt: 0.5 }}>{fmt.number(visibleEntries.length)}</Typography>
                   <Typography variant="caption" color="text.secondary">{t('satelliteImages')}</Typography>
                 </Grid>
               </Grid>

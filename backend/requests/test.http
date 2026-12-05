@@ -1,6 +1,6 @@
 ```http
 @baseUrl = http://localhost:8000
-@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2YWI1YmU5NzY5NWY1MjFjNDViMjZmYzEiLCJ1c2VybmFtZSI6Imhlc3N1IEhvcG8iLCJpYXQiOjE3OTEyNDgyOTcsImV4cCI6MTc5MTI1MTg5N30.a1CDuAiVz3whf1ed4ABSJPYUsTFNqxiuV6y08fA2up8
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2YWI1YmU5NzY5NWY1MjFjNDViMjZmYzEiLCJ1c2VybmFtZSI6Imhlc3N1IEhvcG8iLCJpYXQiOjE3OTYxODI3MzQsImV4cCI6MTc5NjE4NjMzNH0._ayGfzwRK0WjifRAyMtK4A5EAYH692WHtudwSzWfbW8
 
 ### REGISTER
 POST {{baseUrl}}/api/user/register
@@ -141,7 +141,7 @@ Content-Type: application/json
 
 #############################
 ### KORJAUS CropParcels to local tai Azure mongoDb (cosmosDB) KORJAUS puuttuvat
-POST {{baseUrl}}/dev/import-CropParcels?vuosi=2024&skipExisting=true
+POST {{baseUrl}}/dev/import-CropParcels?vuosi=2021&skipExisting=true
 Content-Type: application/json
 #############################
 
@@ -160,8 +160,9 @@ POST {{baseUrl}}/dev/import-CropTypes
 Content-Type: application/json
 
 ### croptypes
-GET {{baseUrl}}/api/crop-types
+GET {{baseUrl}}/api/fields/crop-types
 Authorization: Bearer {{token}}
+
 
 ### Haku koordinaateilla — pelto Etelä-Pohjanmaalla
 GET {{baseUrl}}/api/fields/by-location?lat=62.7897&lon=22.8514
